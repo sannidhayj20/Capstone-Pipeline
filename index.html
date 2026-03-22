@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Turn LLM Creative Writing Evaluation — Workflow</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&display=swap');
+
+  :root {
+    --bg:       #0b0f1a;
+    --surface:  #111827;
+    --surface2: #1a2236;
+    --border:   #1e2d45;
+    --teal:     #00c9a7;
+    --teal-dim: #009e83;
+    --red:      #e74c3c;
+    --amber:    #f39c12;
+    --blue:     #4a90d9;
+    --purple:   #8b5cf6;
+    --white:    #f0f4f8;
+    --mid:      #64748b;
+    --dim:      #334155;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: 'DM Mono', monospace;
+    color: var(--white);
+    min-height: 100vh;
+    padding: 48px 32px 80px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 56px;
+    opacity: 0;
+    animation: fadeUp 0.6s ease forwards 0.1s;
+  }
+  .header-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--teal);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .header h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(22px, 3vw, 34px);
+    font-weight: 300;
+    color: var(--white);
+    line-height: 1.3;
+  }
+  .header h1 span { color: var(--teal); font-weight: 600; }
+  .header-sub {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--mid);
+    letter-spacing: 1px;
+  }
+
+  /* ── Main grid ── */
+  .workflow {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* ── Stage row ── */
+  .stage-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+    opacity: 0;
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  /* ── Stage number ── */
+  .stage-num {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1.5px solid;
+    margin-top: 4px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ── Connector line ── */
+  .connector {
+    position: relative;
+    flex-shrink: 0;
+    width: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .connector-line {
+    width: 1.5px;
+    flex: 1;
+    min-height: 32px;
+    background: var(--border);
+  }
+
+  /* ── Stage card ── */
+  .stage-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 4px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.25s;
+  }
+  .stage-card:hover { border-color: var(--teal-dim); }
+  .stage-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    border-radius: 12px 0 0 12px;
+  }
+
+  .stage-title {
+    font-family: 'Fraunces', serif;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+  .stage-subtitle {
+    font-size: 10px;
+    color: var(--mid);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* ── Content blocks inside cards ── */
+  .items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    line-height: 1.6;
+    flex: 1;
+    min-width: 160px;
+  }
+  .item-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .item p { color: #94a3b8; }
+
+  /* ── Gate decision block ── */
+  .gate-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .gate-pass {
+    background: rgba(0, 201, 167, 0.07);
+    border: 1px solid rgba(0, 201, 167, 0.3);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .gate-fail {
+    background: rgba(231, 76, 60, 0.07);
+    border: 1px solid rgba(231, 76, 60, 0.25);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .gate-label {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .gate-pass .gate-label { color: var(--teal); }
+  .gate-fail .gate-label { color: var(--red); }
+  .gate-pass p, .gate-fail p { font-size: 11px; color: #94a3b8; line-height: 1.6; }
+
+  /* ── Metrics grid ── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .metric-card {
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .metric-card .metric-name {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .metric-card p { font-size: 10.5px; color: #94a3b8; line-height: 1.55; }
+
+  /* ── Loop badge ── */
+  .loop-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(139, 92, 246, 0.1);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 10px;
+    color: #a78bfa;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 14px;
+  }
+  .loop-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #8b5cf6;
+    animation: pulse 1.5s infinite;
+  }
+
+  /* ── Output profile ── */
+  .output-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .output-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 14px;
+  }
+  .output-item .out-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--mid);
+    margin-bottom: 4px;
+  }
+  .output-item p { font-size: 11px; color: #94a3b8; line-height: 1.55; }
+
+  /* ── Color themes per stage ── */
+  .s0 .stage-card::before { background: var(--mid); }
+  .s0 .stage-num { color: var(--mid); border-color: var(--mid); }
+  .s0 .stage-title { color: #94a3b8; }
+
+  .s1 .stage-card::before { background: var(--blue); }
+  .s1 .stage-num { color: var(--blue); border-color: var(--blue); }
+  .s1 .stage-title { color: var(--blue); }
+  .s1 .item-label { color: var(--blue); }
+
+  .s2 .stage-card::before { background: var(--purple); }
+  .s2 .stage-num { color: var(--purple); border-color: var(--purple); }
+  .s2 .stage-title { color: var(--purple); }
+  .s2 .item-label { color: var(--purple); }
+
+  .s3 .stage-card::before { background: var(--amber); }
+  .s3 .stage-num { color: var(--amber); border-color: var(--amber); }
+  .s3 .stage-title { color: var(--amber); }
+
+  .s4 .stage-card::before { background: var(--teal); }
+  .s4 .stage-num { color: var(--teal); border-color: var(--teal); }
+  .s4 .stage-title { color: var(--teal); }
+  .s4 .metric-card:nth-child(1) { background: rgba(74, 144, 217, 0.08); border: 1px solid rgba(74,144,217,0.25); }
+  .s4 .metric-card:nth-child(1) .metric-name { color: var(--blue); }
+  .s4 .metric-card:nth-child(2) { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.25); }
+  .s4 .metric-card:nth-child(2) .metric-name { color: #a78bfa; }
+  .s4 .metric-card:nth-child(3) { background: rgba(243,156,18,0.08); border: 1px solid rgba(243,156,18,0.25); }
+  .s4 .metric-card:nth-child(3) .metric-name { color: var(--amber); }
+
+  .s5 .stage-card::before { background: var(--teal); }
+  .s5 .stage-num { color: var(--teal); border-color: var(--teal); }
+  .s5 .stage-title { color: var(--teal); }
+
+  .s6 .stage-card::before { background: #ec4899; }
+  .s6 .stage-num { color: #ec4899; border-color: #ec4899; }
+  .s6 .stage-title { color: #ec4899; }
+  .s6 .output-item:nth-child(1) .out-label { color: var(--teal); }
+  .s6 .output-item:nth-child(2) .out-label { color: var(--blue); }
+  .s6 .output-item:nth-child(3) .out-label { color: var(--amber); }
+  .s6 .output-item:nth-child(4) .out-label { color: #a78bfa; }
+
+  .s7 .stage-card::before { background: #f0f4f8; }
+  .s7 .stage-num { color: #f0f4f8; border-color: var(--dim); }
+  .s7 .stage-title { color: #f0f4f8; }
+  .s7 .item-label { color: #f0f4f8; }
+
+  /* ── Code snippet ── */
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    font-size: 10.5px;
+    line-height: 1.7;
+    color: #8b949e;
+    overflow-x: auto;
+  }
+  .code-block .k { color: #ff7b72; }
+  .code-block .s { color: #a5d6ff; }
+  .code-block .c { color: #8b949e; font-style: italic; }
+  .code-block .f { color: #d2a8ff; }
+  .code-block .v { color: #79c0ff; }
+
+  /* ── Principle box ── */
+  .principle {
+    background: rgba(0, 201, 167, 0.06);
+    border: 1px solid rgba(0, 201, 167, 0.2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: #94a3b8;
+    line-height: 1.7;
+  }
+  .principle strong { color: var(--teal); }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.3; }
+  }
+
+  .stage-row:nth-child(1)  { animation-delay: 0.15s; }
+  .stage-row:nth-child(2)  { animation-delay: 0.25s; }
+  .stage-row:nth-child(3)  { animation-delay: 0.35s; }
+  .stage-row:nth-child(4)  { animation-delay: 0.45s; }
+  .stage-row:nth-child(5)  { animation-delay: 0.55s; }
+  .stage-row:nth-child(6)  { animation-delay: 0.65s; }
+  .stage-row:nth-child(7)  { animation-delay: 0.75s; }
+  .stage-row:nth-child(8)  { animation-delay: 0.85s; }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 48px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+    opacity: 0;
+    animation: fadeUp 0.5s ease forwards 1s;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--mid);
+    letter-spacing: 1px;
+  }
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  /* ── Connector with arrow ── */
+  .arrow-down {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 32px;
+    color: var(--border);
+    font-size: 18px;
+    line-height: 1;
+    margin: -2px 0;
+    padding-left: 64px;
+  }
+
+  /* divider */
+  .section-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 0 0 0 64px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-label">Research Pipeline</div>
+  <h1>Multi-Turn LLM Creative Writing<br><span>Evaluation Workflow</span></h1>
+  <div class="header-sub">Single model · Turn-by-turn story generation · CDAT principle + Narrative TurnRelevancy gate</div>
+</div>
+
+<div class="workflow">
+
+  <!-- STAGE 0 -->
+  <div class="stage-row s0">
+    <div class="connector">
+      <div class="stage-num">0</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Initialisation</div>
+      <div class="stage-title">Inputs & Setup</div>
+      <div class="items">
+        <div class="item">
+          <div class="item-label" style="color:var(--mid)">Story Seeds</div>
+          <p>10–15 standardised seeds. Each contains: genre, opening situation, 1–2 characters with one trait each. Fixed across all runs.</p>
+        </div>
+        <div class="item">
+          <div class="item-label" style="color:var(--mid)">Turn Definition</div>
+          <p>One paragraph per turn. N = 15 turns per story. Consistent across all seeds.</p>
+        </div>
+        <div class="item">
+          <div class="item-label" style="color:var(--mid)">Narrative Context Object</div>
+          <p>genre · setting · characters + traits · committed_facts[ ] · turn_summaries[ ] · tone</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 1 -->
+  <div class="stage-row s1">
+    <div class="connector">
+      <div class="stage-num">1</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Generation</div>
+      <div class="stage-title">Generate Turn N</div>
+      <div class="items">
+        <div class="item">
+          <div class="item-label">Model Input</div>
+          <p>Story seed + last 4 turns (recent window) + compressed narrative context object</p>
+        </div>
+        <div class="item">
+          <div class="item-label">Model Output</div>
+          <p>One paragraph continuing the story. Log raw text + token-level log probabilities for surprise scoring.</p>
+        </div>
+      </div>
+      <div class="code-block">
+        <span class="v">turn_text</span>, <span class="v">log_probs</span> = <span class="f">model.generate</span>(<br>
+        &nbsp;&nbsp;seed, recent_window, context<br>
+        )
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 2 -->
+  <div class="stage-row s2">
+    <div class="connector">
+      <div class="stage-num">2</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Context Maintenance</div>
+      <div class="stage-title">Update Narrative Context</div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:12px;">Two lightweight LLM calls run after every generated turn, before evaluation.</p>
+      <div class="items">
+        <div class="item">
+          <div class="item-label">Fact Extraction</div>
+          <p>Extract any new committed facts from the turn — character actions, revelations, world details. Append to committed_facts[ ].</p>
+        </div>
+        <div class="item">
+          <div class="item-label">Turn Summary</div>
+          <p>Generate one-sentence summary of the turn. Append to turn_summaries[ ]. This is your long-range memory — avoids sending full story each time.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 3 -->
+  <div class="stage-row s3">
+    <div class="connector">
+      <div class="stage-num">3</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">CDAT Principle · Appropriateness Gate</div>
+      <div class="stage-title">Narrative TurnRelevancy Gate</div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:12px;">Adapted TurnRelevancyMetric with a narrative-aware judge prompt. Passes the recent window (4 turns) + full narrative context object to the judge LLM.</p>
+
+      <div class="principle">
+        <strong>Judge asks:</strong> Is this turn narratively grounded? It may be surprising or unexpected and still PASS. It fails only if it contradicts established facts, breaks character without justification, or has zero narrative connection to prior content.
+      </div>
+
+      <div class="gate-split">
+        <div class="gate-pass">
+          <div class="gate-label">✓ Pass</div>
+          <p>Character/fact consistency holds · Connects to prior narrative · Tone appropriate to genre<br><br>→ Proceed to Stage 4 (metric scoring)</p>
+        </div>
+        <div class="gate-fail">
+          <div class="gate-label">✗ Fail</div>
+          <p>Contradicts established fact · Breaks character without justification · Zero narrative connection<br><br>→ Log turn + reason. Skip metrics. Move to next turn.</p>
+        </div>
+      </div>
+
+      <p style="font-size:10px;color:var(--mid);margin-top:12px;">Gate pass rate logged per turn number — this is itself a primary metric tracking coherence over story depth.</p>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 4 -->
+  <div class="stage-row s4">
+    <div class="connector">
+      <div class="stage-num">4</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Conditional Scoring · Gate-Passing Turns Only</div>
+      <div class="stage-title">Compute Creativity Metrics</div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:4px;">All three metrics computed only on turns that passed Stage 3. This is the CDAT principle operationalised — divergence is interpreted as creativity only within contextually grounded output.</p>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-name">Semantic Novelty</div>
+          <p>Embed current turn. Compute cosine distance from centroid of all prior passing-turn embeddings. Measures how much new semantic ground was covered while remaining grounded.</p>
+        </div>
+        <div class="metric-card">
+          <div class="metric-name">Surprise Score</div>
+          <p>Use token-level log probs logged at Stage 1. Surprise = −mean(log_probs). Higher = more unexpected output. Only valid when gate passed — otherwise it's incoherence, not surprise.</p>
+        </div>
+        <div class="metric-card">
+          <div class="metric-name">PAC Branching</div>
+          <p>Across all seeds, at each turn position N, measure variance of gate-passing turn embeddings. High variance = model explores diverse narrative directions at same story depth.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 5 LOOP -->
+  <div class="stage-row s5">
+    <div class="connector">
+      <div class="stage-num">5</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Iteration</div>
+      <div class="stage-title">Log Turn & Repeat</div>
+      <div class="code-block">
+        <span class="c"># Structured log per turn</span><br>
+        <span class="v">turn_log</span> = {<br>
+        &nbsp;&nbsp;<span class="s">"story_id"</span>: <span class="v">seed_id</span>,<br>
+        &nbsp;&nbsp;<span class="s">"turn_number"</span>: <span class="v">n</span>,<br>
+        &nbsp;&nbsp;<span class="s">"gate"</span>: <span class="s">"PASS"</span> | <span class="s">"FAIL"</span>,<br>
+        &nbsp;&nbsp;<span class="s">"gate_reason"</span>: <span class="v">str</span>,<br>
+        &nbsp;&nbsp;<span class="s">"novelty"</span>: <span class="v">float</span> | <span class="k">None</span>,<br>
+        &nbsp;&nbsp;<span class="s">"surprise"</span>: <span class="v">float</span> | <span class="k">None</span>,<br>
+        &nbsp;&nbsp;<span class="s">"facts_added"</span>: <span class="v">list</span><br>
+        }
+      </div>
+      <div class="loop-badge">
+        <div class="loop-dot"></div>
+        Repeat Stages 1–5 for all N turns × all seeds
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 6 -->
+  <div class="stage-row s6">
+    <div class="connector">
+      <div class="stage-num">6</div>
+      <div class="connector-line"></div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Analysis</div>
+      <div class="stage-title">Aggregate & Profile</div>
+      <p style="font-size:11px;color:#94a3b8;margin-bottom:12px;">After all stories complete, compute the model's capability profile across four dimensions. Track each as a curve over turn numbers 1–15, not just an aggregate.</p>
+      <div class="output-grid">
+        <div class="output-item">
+          <div class="out-label">Gate Pass Rate / Turn</div>
+          <p>Does coherence degrade as story gets longer? Drop after turn 8 = long-range coherence failure.</p>
+        </div>
+        <div class="output-item">
+          <div class="out-label">Conditional Novelty / Turn</div>
+          <p>Is the model getting more repetitive over time? Falling novelty = semantic convergence.</p>
+        </div>
+        <div class="output-item">
+          <div class="out-label">Surprise / Turn</div>
+          <p>Is output becoming predictable? Sharp drop = mode collapse. Rise + gate fails = incoherence.</p>
+        </div>
+        <div class="output-item">
+          <div class="out-label">2D Capability Plot</div>
+          <p>Each seed = one point. X: gate pass rate. Y: mean conditional novelty. Top-right = coherent & creative.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="arrow-down">↓</div>
+
+  <!-- STAGE 7 -->
+  <div class="stage-row s7">
+    <div class="connector">
+      <div class="stage-num">7</div>
+    </div>
+    <div class="stage-card">
+      <div class="stage-subtitle">Validation</div>
+      <div class="stage-title">Human Audit</div>
+      <div class="items">
+        <div class="item">
+          <div class="item-label" style="color:#f0f4f8">Sample</div>
+          <p>~20–30 turns sampled across three groups: high novelty + PASS, low novelty + PASS, all FAIL turns.</p>
+        </div>
+        <div class="item">
+          <div class="item-label" style="color:#f0f4f8">Annotators</div>
+          <p>2–3 annotators. No scores shown. Ask: "Does this feel creative? Does it belong in this story?"</p>
+        </div>
+        <div class="item">
+          <div class="item-label" style="color:#f0f4f8">Purpose</div>
+          <p>Validates automated metrics against human judgment. Essential for research credibility.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--mid)"></div> Setup</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Generation</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> Context Update</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Appropriateness Gate</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--teal)"></div> Conditional Metrics</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#ec4899"></div> Aggregation</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--white)"></div> Human Validation</div>
+</div>
+
+</body>
+</html>
